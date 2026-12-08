@@ -10,7 +10,7 @@ import {
   StatusBar,
   TextInput,
   Modal,
-  Dimensions,
+  useWindowDimensions,
   ScrollView,
   Platform,
   Alert,
@@ -24,7 +24,6 @@ import * as WebBrowser from 'expo-web-browser';
 
 //const API_BASE = 'http://10.196.32.8:2927/api';
 const API_BASE = 'http://192.168.29.223:2927/api';
-const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // ─── Color Palette ────────────────────────────────────────────────────────────
 const C = {
@@ -47,19 +46,19 @@ const C = {
 };
 
 export default function PlantsScreen({ user, navigation, route, onBackToServices, hideHeader = true }) {
+  const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = useWindowDimensions();
   const [plants, setPlants] = useState([]);
   const [filteredPlants, setFilteredPlants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState('all');
+  const [selectedStatus, setSelectedStatus] = useState('pending');
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const filterAnchorRef = useRef(null);
   const [filterMenuPosition, setFilterMenuPosition] = useState({ top: 8, left: 12 });
   const [employeeId, setEmployeeId] = useState(null);
   const [expandedPlants, setExpandedPlants] = useState({});
-  const [highlightedPlant, setHighlightedPlant] = useState(null);
   const [districts, setDistricts] = useState([]);
   const [selectedDistrict, setSelectedDistrict] = useState('all');
   const [selectedPlant, setSelectedPlant] = useState('all');
@@ -229,7 +228,7 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
 
   const clearAllFilters = () => {
     setSearchQuery('');
-    setSelectedStatus('all');
+    setSelectedStatus('pending');
     setSelectedDistrict('all');
     setSelectedPlant('all');
     setSelectedDate(null);
@@ -309,9 +308,7 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
   }, []);
 
   const togglePlant = (plantName) => {
-    setHighlightedPlant(plantName);
     setExpandedPlants(prev => ({ ...prev, [plantName]: !prev[plantName] }));
-    setTimeout(() => setHighlightedPlant(null), 500);
   };
 
   const handleServicePress = (service) => {
@@ -333,6 +330,16 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
     if (completedEq === totalEq) return { text: 'Completed', color: C.success, bg: C.successLight };
     if (completedEq > 0) return { text: 'In Progress', color: C.primary, bg: C.primaryLight };
     return { text: 'Pending', color: C.warning, bg: C.warningLight };
+  };
+
+  const getEquipmentTotalAmount = (equipment) => {
+    const serviceAmount = Number(equipment.serviceRate) || 0;
+    const partsAmount = (equipment.parts || []).reduce((total, part) => {
+      const quantity = Number(part.qty ?? part.quantity) || 0;
+      const rate = Number(part.rate) || 0;
+      return total + quantity * rate;
+    }, 0);
+    return serviceAmount + partsAmount;
   };
 
   const getEqStatus = (status) => {
@@ -423,6 +430,7 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
     const eqSt = getEqStatus(eq.status);
     const isOpening = openingFile === eq.attachFile || isOpeningFile;
     const fileName = getFileName(eq.attachFile);
+    const equipmentTotal = getEquipmentTotalAmount(eq);
     
     return (
       <View key={idx} style={styles.sheetEqCard}>
@@ -474,28 +482,35 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
             )}
 
             {eq.attachFile && eq.attachFile !== '-' && (
-              <TouchableOpacity
-                style={styles.sheetAttachBtn}
-                onPress={() => viewFileInBrowser(eq.attachFile)}
-                disabled={isOpening}
-              >
-                {isOpening ? (
-                  <View style={styles.downloadProgressContainer}>
-                    <ActivityIndicator size="small" color={C.primary} />
-                    <Text style={styles.downloadProgressText}>Opening...</Text>
-                  </View>
-                ) : (
-                  <>
-                    <Ionicons name="document-outline" size={16} color={C.primary} />
-                    <Text style={styles.sheetAttachBtnText} numberOfLines={1} ellipsizeMode="middle">
-                      {fileName}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
+              <View style={styles.sheetAttachmentSection}>
+                <Text style={styles.sheetAttachmentLabel}>Attachment</Text>
+                <TouchableOpacity
+                  style={styles.sheetAttachBtn}
+                  onPress={() => viewFileInBrowser(eq.attachFile)}
+                  disabled={isOpening}
+                >
+                  {isOpening ? (
+                    <View style={styles.downloadProgressContainer}>
+                      <ActivityIndicator size="small" color={C.primary} />
+                      <Text style={styles.downloadProgressText}>Opening...</Text>
+                    </View>
+                  ) : (
+                    <>
+                      <Ionicons name="document-outline" size={16} color={C.primary} />
+                      <Text style={styles.sheetAttachBtnText} numberOfLines={1} ellipsizeMode="middle">
+                        {fileName}
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
             )}
           </View>
         )}
+        <View style={styles.equipmentTotalRow}>
+          <Text style={styles.equipmentTotalLabel}>Equipment Total</Text>
+          <Text style={styles.equipmentTotalValue}>₹{equipmentTotal.toLocaleString('en-IN')}</Text>
+        </View>
       </View>
     );
   };
@@ -503,10 +518,9 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
   const renderPlant = ({ item: plant }) => {
     const pSt = getPlantStatus(plant);
     const isExpanded = expandedPlants[plant.name];
-    const isHighlighted = highlightedPlant === plant.name;
 
     return (
-      <View style={[styles.plantCard, isHighlighted && styles.plantCardHighlighted]}>
+      <View style={styles.plantCard}>
         <TouchableOpacity style={styles.plantHeader} onPress={() => togglePlant(plant.name)} activeOpacity={0.7}>
           <Ionicons name={isExpanded ? 'chevron-down' : 'chevron-forward'} size={18} color={C.primary} style={{ marginRight: 10 }} />
           <View style={{ flex: 1 }}>
@@ -840,7 +854,7 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
         onRequestClose={() => setShowBottomSheet(false)}
       >
         <View style={styles.bottomSheetOverlay}>
-          <View style={styles.bottomSheetContainer}>
+          <View style={[styles.bottomSheetContainer, { height: SCREEN_HEIGHT * 0.6 }]}>
             <View style={styles.bottomSheetHandle} />
             <View style={styles.bottomSheetHeader}>
               <Text style={styles.bottomSheetTitle}>Service Details</Text>
@@ -848,6 +862,41 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
                 <Ionicons name="close" size={24} color={C.text2} />
               </TouchableOpacity>
             </View>
+            {selectedService && (
+              <View style={styles.sheetInfoCard}>
+                <View style={styles.sheetInfoGrid}>
+                  <View style={styles.sheetInfoCell}>
+                    <Text style={styles.sheetInfoLabel}>SR ID</Text>
+                    <Text style={[styles.sheetInfoValue, styles.sheetInfoEmphasis]} numberOfLines={1}>SR-{selectedService.id}</Text>
+                  </View>
+                  <View style={styles.sheetInfoCell}>
+                    <Text style={styles.sheetInfoLabel}>Plant</Text>
+                    <Text style={styles.sheetInfoValue} numberOfLines={1}>{selectedService.plant}</Text>
+                  </View>
+                  <View style={styles.sheetInfoCell}>
+                    <Text style={styles.sheetInfoLabel}>Request Date</Text>
+                    <Text style={styles.sheetInfoValue} numberOfLines={1}>{formatDate(selectedService.date)}</Text>
+                  </View>
+                  <View style={styles.sheetInfoCell}>
+                    <Text style={styles.sheetInfoLabel}>Status</Text>
+                    {(() => {
+                      const status = getServiceStatus(selectedService);
+                      return (
+                        <View style={[styles.sheetInfoBadge, { backgroundColor: status.bg }]}>
+                          <Text style={[styles.sheetInfoBadgeText, { color: status.color }]}>{status.text}</Text>
+                        </View>
+                      );
+                    })()}
+                  </View>
+                </View>
+                {selectedService.problem && selectedService.problem !== '-' && (
+                  <View style={styles.sheetProblemRow}>
+                    <Text style={styles.sheetInfoLabel}>Problem</Text>
+                    <Text style={styles.sheetInfoValue}>{selectedService.problem}</Text>
+                  </View>
+                )}
+              </View>
+            )}
             <ScrollView 
               style={styles.bottomSheetScrollView}
               showsVerticalScrollIndicator={true}
@@ -855,43 +904,20 @@ export default function PlantsScreen({ user, navigation, route, onBackToServices
             >
               {selectedService && (
                 <View style={styles.bottomSheetContent}>
-                  <View style={styles.sheetInfoCard}>
-                    <View style={styles.sheetInfoRow}>
-                      <Text style={styles.sheetInfoLabel}>SR ID</Text>
-                      <Text style={[styles.sheetInfoValue, { color: C.primary, fontWeight: '700' }]}>SR-{selectedService.id}</Text>
-                    </View>
-                    <View style={styles.sheetInfoRow}>
-                      <Text style={styles.sheetInfoLabel}>Plant</Text>
-                      <Text style={styles.sheetInfoValue}>{selectedService.plant}</Text>
-                    </View>
-                    <View style={styles.sheetInfoRow}>
-                      <Text style={styles.sheetInfoLabel}>Request Date</Text>
-                      <Text style={styles.sheetInfoValue}>{formatDate(selectedService.date)}</Text>
-                    </View>
-                    {(() => {
-                      const sSt = getServiceStatus(selectedService);
-                      return (
-                        <View style={styles.sheetInfoRow}>
-                          <Text style={styles.sheetInfoLabel}>Status</Text>
-                          <View style={[styles.sheetInfoBadge, { backgroundColor: sSt.bg }]}>
-                            <Text style={[styles.sheetInfoBadgeText, { color: sSt.color }]}>{sSt.text}</Text>
-                          </View>
-                        </View>
-                      );
-                    })()}
-                    {selectedService.problem && selectedService.problem !== '-' && (
-                      <View style={[styles.sheetInfoRow, { borderBottomWidth: 0 }]}>
-                        <Text style={styles.sheetInfoLabel}>Problem</Text>
-                        <Text style={[styles.sheetInfoValue, { flex: 1 }]}>{selectedService.problem}</Text>
-                      </View>
-                    )}
-                  </View>
-
                   <Text style={styles.sheetEqSectionTitle}>
                     Equipment ({selectedService.equipmentList?.length || 0})
                   </Text>
 
                   {selectedService.equipmentList?.map((eq, idx) => renderEquipmentInSheet(eq, idx))}
+                  <View style={styles.plantTotalRow}>
+                    <Text style={styles.plantTotalLabel}>Plant Total</Text>
+                    <Text style={styles.plantTotalValue}>
+                      ₹{(selectedService.equipmentList || []).reduce(
+                        (total, equipment) => total + getEquipmentTotalAmount(equipment),
+                        0
+                      ).toLocaleString('en-IN')}
+                    </Text>
+                  </View>
                 </View>
               )}
             </ScrollView>
@@ -953,7 +979,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 6,
     width: 250,
-    maxHeight: SCREEN_HEIGHT * 0.55,
     zIndex: 301,
     borderWidth: 1,
     borderColor: C.border,
@@ -1059,11 +1084,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 2,
   },
-  plantCardHighlighted: {
-    backgroundColor: C.primaryHighlight,
-    borderColor: C.primary,
-    borderWidth: 2,
-  },
   plantHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1127,7 +1147,6 @@ const styles = StyleSheet.create({
     backgroundColor: C.white,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    height: SCREEN_HEIGHT * 0.7,
   },
   bottomSheetHandle: {
     width: 40,
@@ -1169,18 +1188,14 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     overflow: 'hidden',
   },
-  sheetInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  sheetInfoLabel: { fontSize: 12, color: C.text3, fontWeight: '500', width: 100 },
+  sheetInfoGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  sheetInfoCell: { width: '50%', minHeight: 58, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.border },
+  sheetInfoLabel: { fontSize: 11, color: C.text3, fontWeight: '500', marginBottom: 4 },
   sheetInfoValue: { fontSize: 13, color: C.text1, flex: 1 },
-  sheetInfoBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 20 },
+  sheetInfoEmphasis: { color: C.primary, fontWeight: '700' },
+  sheetInfoBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 20 },
   sheetInfoBadgeText: { fontSize: 11, fontWeight: '600' },
+  sheetProblemRow: { paddingHorizontal: 14, paddingVertical: 10 },
 
   sheetEqSectionTitle: {
     fontSize: 14,
@@ -1229,6 +1244,12 @@ const styles = StyleSheet.create({
   },
   sheetEqDetailLabel: { fontSize: 11, color: C.text3, fontWeight: '500', width: 100 },
   sheetEqDetailValue: { fontSize: 12, color: C.text1, flex: 1 },
+  equipmentTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 13, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.border },
+  equipmentTotalLabel: { fontSize: 12, color: C.text2, fontWeight: '600' },
+  equipmentTotalValue: { fontSize: 13, color: C.text1, fontWeight: '700' },
+  plantTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 16, marginTop: 4, padding: 14, backgroundColor: C.primaryLight, borderRadius: 10 },
+  plantTotalLabel: { fontSize: 14, color: C.text1, fontWeight: '700' },
+  plantTotalValue: { fontSize: 15, color: C.primary, fontWeight: '700' },
 
   sheetPartsWrap: {
     backgroundColor: '#F8FAFC',
@@ -1240,6 +1261,8 @@ const styles = StyleSheet.create({
   sheetPartRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   sheetPartName: { fontSize: 12, color: C.text1, flex: 1 },
   sheetPartMeta: { fontSize: 11, color: C.primary, fontWeight: '600' },
+  sheetAttachmentSection: { marginTop: 6 },
+  sheetAttachmentLabel: { fontSize: 11, color: C.text3, fontWeight: '600', marginBottom: 5 },
 
   sheetAttachBtn: {
     flexDirection: 'row',

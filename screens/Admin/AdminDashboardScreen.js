@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
   Modal,
   FlatList,
   StatusBar,
@@ -19,7 +19,6 @@ import Svg, { Path } from 'react-native-svg';
 import axios from 'axios';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const { width, height } = Dimensions.get('window');
 const REPORT_TABS = ['district', 'revenue', 'status'];
 const API_BASE = 'http://192.168.29.223:2927/api';
 //const API_BASE = 'http://10.196.32.8:2927/api';
@@ -208,6 +207,8 @@ const RevenueBarChart = ({ data, width: chartWidth, formatMonth, formatValue, on
 };
 
 export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
+  const { width, height } = useWindowDimensions();
+  const tableColumnWidth = Math.max(width - 96, 224);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedReport, setSelectedReport] = useState('district');
@@ -504,21 +505,21 @@ export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
     
     return (
       <TouchableOpacity style={styles.modalTableRow} onPress={() => onPress(item.srid)} activeOpacity={0.7}>
-        <View style={styles.cellId}>
+        <View style={[styles.cellId, { width: tableColumnWidth * 0.22 }]}>
           <Text style={styles.cellIdText} numberOfLines={1}>SR-{item.srid}</Text>
         </View>
         <View style={styles.cellPlant}>
           <Text style={styles.cellPlantText} numberOfLines={2}>{item.plantName || item.customerName || '-'}</Text>
         </View>
-        <View style={styles.cellStatus}>
+        <View style={[styles.cellStatus, { width: tableColumnWidth * 0.2 }]}>
           <Text style={[styles.cellStatusText, { color: statusColor }]} numberOfLines={1}>
             {displayStatus}
           </Text>
         </View>
-        <View style={styles.cellDate}>
+        <View style={[styles.cellDate, { width: tableColumnWidth * 0.24 }]}>
           <Text style={styles.cellDateText} numberOfLines={1}>{formatDateOnly(item.requestDate)}</Text>
         </View>
-        <View style={styles.cellArrow}>
+        <View style={[styles.cellArrow, { width: tableColumnWidth * 0.06 }]}>
           <Feather name="chevron-right" size={16} color="#cbd5e1" />
         </View>
       </TouchableOpacity>
@@ -528,19 +529,19 @@ export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
   // ✅ IMPROVED TABLE HEADER with proper alignment
   const ModalTableHeader = () => (
     <View style={styles.modalTableHeader}>
-      <View style={styles.headerId}>
+      <View style={[styles.headerId, { width: tableColumnWidth * 0.22 }]}>
         <Text style={styles.headerText}>SR ID</Text>
       </View>
       <View style={styles.headerPlant}>
         <Text style={styles.headerText}>Plant</Text>
       </View>
-      <View style={styles.headerStatus}>
+      <View style={[styles.headerStatus, { width: tableColumnWidth * 0.2 }]}>
         <Text style={styles.headerText}>Status</Text>
       </View>
-      <View style={styles.headerDate}>
+      <View style={[styles.headerDate, { width: tableColumnWidth * 0.24 }]}>
         <Text style={styles.headerText}>Request Date</Text>
       </View>
-      <View style={styles.headerArrow} />
+      <View style={[styles.headerArrow, { width: tableColumnWidth * 0.06 }]} />
     </View>
   );
 
@@ -577,7 +578,7 @@ export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
             onPress={onClose}
             activeOpacity={1}
           />
-          <View style={styles.detailModal}>
+          <View style={[styles.detailModal, { maxHeight: height * 0.62 }]}>
             <View style={styles.detailHeader}>
               <Text style={styles.detailTitle}>Service Details</Text>
               <TouchableOpacity onPress={onClose}>
@@ -704,10 +705,14 @@ export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
                             {eq.parts && eq.parts.length > 0 && (
                               <View style={styles.detailPartsContainer}>
                                 <Text style={styles.detailPartsTitle}>Parts Used ({eq.parts.length})</Text>
-                                <PartsTableHeader />
-                                {eq.parts.map((part, pIdx) => (
-                                  <PartsTableRow key={pIdx} part={part} index={pIdx} />
-                                ))}
+                                <ScrollView horizontal showsHorizontalScrollIndicator>
+                                  <View style={{ width: Math.max(width - 64, 280) }}>
+                                    <PartsTableHeader />
+                                    {eq.parts.map((part, pIdx) => (
+                                      <PartsTableRow key={pIdx} part={part} index={pIdx} />
+                                    ))}
+                                  </View>
+                                </ScrollView>
                                 <View style={styles.detailPartsTotal}>
                                   <Text style={styles.detailTotalLabel}>Parts Total</Text>
                                   <Text style={styles.detailTotalAmount}>{formatCurrency(partsTotal)}</Text>
@@ -835,7 +840,7 @@ export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
               </Text>
               <RevenueBarChart
                 data={revenueMonths}
-                width={width - 64}
+                width={Math.max(width - 64, 160)}
                 formatMonth={formatRevenueMonth}
                 formatValue={formatCompactCurrency}
                 onBarPress={(item) => {
@@ -880,7 +885,7 @@ export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
               <Text style={styles.chartSubtitle}>Tap on any slice to view services</Text>
               <InteractivePieChart
                 data={statusData}
-                width={width - 48}
+                width={Math.max(width - 64, 160)}
                 height={220}
                 onSlicePress={handleStatusClick}
               />
@@ -898,7 +903,7 @@ export default function AdminDashboardScreen({ navigation, onNavigateToTab }) {
         onRequestClose={() => showDetailModal ? setShowDetailModal(false) : closeServicesModal()}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <View style={[styles.modalContainer, { maxHeight: height * 0.68 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalHeaderTitle}>{modalTitle}</Text>
               <TouchableOpacity onPress={closeServicesModal}>
@@ -985,7 +990,7 @@ const styles = StyleSheet.create({
   
   horizontalChartContainer: { marginTop: 10, marginBottom: 10 },
   horizontalBarRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  horizontalBarLabel: { width: 100, fontSize: 13, color: '#334155', fontWeight: '500' },
+  horizontalBarLabel: { width: '34%', maxWidth: 100, fontSize: 13, color: '#334155', fontWeight: '500' },
   horizontalBarWrapper: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   horizontalBar: { height: 28, backgroundColor: '#3b82f6', borderRadius: 6, minWidth: 4 },
   horizontalBarValue: { marginLeft: 10, fontSize: 13, fontWeight: '600', color: '#3b82f6', width: 35 },
@@ -1000,7 +1005,7 @@ const styles = StyleSheet.create({
   
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContainer: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: height * 0.68, position: 'relative', overflow: 'hidden' },
+  modalContainer: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, position: 'relative', overflow: 'hidden', flexShrink: 1 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
   modalHeaderTitle: { fontSize: 18, fontWeight: '600', color: '#0f172a' },
   modalList: { padding: 16 },
@@ -1019,11 +1024,11 @@ const styles = StyleSheet.create({
     marginBottom: 8
   },
   headerText: { fontSize: 12, fontWeight: '600', color: '#475569' },
-  headerId: { width: (width - 96) * 0.22 },
+  headerId: {},
   headerPlant: { flex: 1, minWidth: 0 },
-  headerStatus: { width: (width - 96) * 0.2 },
-  headerDate: { width: (width - 96) * 0.24 },
-  headerArrow: { width: (width - 96) * 0.06 },
+  headerStatus: {},
+  headerDate: {},
+  headerArrow: {},
   
   modalTableRow: { 
     flexDirection: 'row', 
@@ -1038,11 +1043,11 @@ const styles = StyleSheet.create({
     borderColor: '#f1f5f9'
   },
   
-  cellId: { width: (width - 96) * 0.22 },
+  cellId: {},
   cellPlant: { flex: 1, minWidth: 0 },
-  cellStatus: { width: (width - 96) * 0.2 },
-  cellDate: { width: (width - 96) * 0.24 },
-  cellArrow: { width: (width - 96) * 0.06, alignItems: 'flex-end' },
+  cellStatus: {},
+  cellDate: {},
+  cellArrow: { alignItems: 'flex-end' },
   
   cellIdText: { fontSize: 12, fontWeight: '600', color: '#3b82f6', flexShrink: 1 },
   cellPlantText: { fontSize: 12, color: '#334155', flexShrink: 1 },

@@ -11,9 +11,7 @@ import {
   TextInput,
   ScrollView,
   Alert,
-  Dimensions,
-  Platform,
-  StatusBar,
+  useWindowDimensions,
   TouchableWithoutFeedback,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,9 +22,16 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 
 const API_BASE = 'http://192.168.29.223:2927/api';
 //const API_URL = "http://10.196.32.8:2927/api/login";
-const { width, height } = Dimensions.get('window');
 
-export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = true }) {
+export default function EmployeeDashboardScreen({
+  user,
+  onLogout,
+  hideHeader = true,
+  showNotificationDropdown = false,
+  setShowNotificationDropdown,
+  onRecentNotificationsChange,
+}) {
+  const { width, height } = useWindowDimensions();
   const [serviceRequests, setServiceRequests] = useState([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,7 +43,6 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [updateData, setUpdateData] = useState(null);
   const [groupedPlants, setGroupedPlants] = useState([]);
-  const [showNotificationDropdown, setShowNotificationDropdown] = useState(false);
   const [expandedPlants, setExpandedPlants] = useState({});
   const [expandedServices, setExpandedServices] = useState({});
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
@@ -447,6 +451,10 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
   const recentServices = serviceRequests.filter(service =>
     isRequestDateWithinFiveDays(service.date)
   );
+  useEffect(() => {
+    onRecentNotificationsChange?.(recentServices.length > 0);
+  }, [serviceRequests, onRecentNotificationsChange]);
+
   const newServiceIds = new Set(recentServices.map(service => String(service.id)));
   const newPlantNames = new Set(recentServices.map(service => service.plant).filter(Boolean));
 
@@ -468,30 +476,11 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
 
   return (
     <View style={styles.container}>
-      <StatusBar backgroundColor="#1976d2" barStyle="light-content" translucent={false} />
-      
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <View style={styles.headerLeft} />
-          <View style={styles.headerRight}>
-            <TouchableOpacity 
-              style={styles.notificationIcon}
-              onPress={() => setShowNotificationDropdown(prev => !prev)}
-            >
-              <Ionicons name="notifications-outline" size={24} color="#fff" />
-              {recentServices.length > 0 && (
-                <View style={styles.notificationNewDot} />
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-
       {showNotificationDropdown && (
         <TouchableWithoutFeedback onPress={() => setShowNotificationDropdown(false)}>
           <View style={styles.notificationOverlay}>
             <TouchableWithoutFeedback onPress={e => e.stopPropagation()}>
-              <View style={styles.notificationDropdown}>
+              <View style={[styles.notificationDropdown, { width: Math.max(0, Math.min(280, width - 72)), maxHeight: height * 0.6 }]}>
                 <View style={styles.notificationDropdownHeader}>
                   <Text style={styles.notificationDropdownTitle}>New Services</Text>
                   <TouchableOpacity onPress={() => setShowNotificationDropdown(false)}>
@@ -503,7 +492,7 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
                     <Text style={styles.noNotificationsText}>No new services within 5 days</Text>
                   </View>
                 ) : (
-                  <ScrollView style={styles.notificationList} showsVerticalScrollIndicator>
+                  <ScrollView style={{ maxHeight: height * 0.5 }} showsVerticalScrollIndicator>
                     {recentServices.map(service => (
                       <View key={String(service.id)} style={styles.notificationDropdownItem}>
                         <View style={styles.notificationDetails}>
@@ -536,7 +525,7 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
           </TouchableOpacity>
           
           {showFilterDropdown && (
-            <View style={styles.filterDropdownMenu}>
+            <View style={[styles.filterDropdownMenu, { minWidth: Math.max(0, Math.min(200, width - 24)), maxHeight: Math.min(350, height * 0.55) }]}>
               <TouchableOpacity style={styles.filterOption} onPress={() => {
                 setShowFilterDropdown(false);
                 setShowDatePicker(true);
@@ -677,7 +666,9 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
           const overallStatus = getPlantOverallStatus(plant);
           const isExpanded = expandedPlants[plant.plantName];
           const isNewPlant = newPlantNames.has(plant.plantName);
-          const lastServiced = getPlantLastServicedDate(plant.services);
+          const lastServiced = getPlantLastServicedDate(
+            serviceRequests.filter(service => service.plant === plant.plantName)
+          );
           
           const sortedServices = [...plant.services].sort((a, b) => {
             const priorityA = getStatusPriority(a);
@@ -856,7 +847,7 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
       {/* View Details Modal */}
       <Modal animationType="slide" transparent={true} visible={viewDetailsModal} onRequestClose={() => setViewDetailsModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <View style={[styles.modalContainer, { width: width * 0.92, maxHeight: height * 0.85 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Service Details</Text>
               <TouchableOpacity onPress={() => setViewDetailsModal(false)}><Ionicons name="close" size={24} color="#333" /></TouchableOpacity>
@@ -939,8 +930,26 @@ export default function EmployeeDashboardScreen({ user, onLogout, hideHeader = t
         </View>
       </Modal>
 
-      <Modal animationType="slide" transparent={false} visible={updateModalVisible} onRequestClose={() => setUpdateModalVisible(false)}>
-        {updateData && <UpdateServiceScreen data={updateData.service} equipment={updateData.equipment} onClose={() => setUpdateModalVisible(false)} onComplete={handleServiceUpdateComplete} />}
+      <Modal animationType="slide" transparent visible={updateModalVisible} onRequestClose={() => setUpdateModalVisible(false)}>
+        <View style={styles.updateModalOverlay}>
+          <TouchableOpacity
+            style={styles.updateModalBackdrop}
+            activeOpacity={1}
+            onPress={() => setUpdateModalVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close complete service"
+          />
+          <View style={[styles.updateSheet, { height: height * 0.65 }]}>
+            {updateData && (
+              <UpdateServiceScreen
+                data={updateData.service}
+                equipment={updateData.equipment}
+                onClose={() => setUpdateModalVisible(false)}
+                onComplete={handleServiceUpdateComplete}
+              />
+            )}
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -1076,10 +1085,19 @@ function UpdateServiceScreen({ data, equipment, onClose, onComplete }) {
     finally { setLoading(false); }
   };
 
-  const getTotalAmount = () => {
-    const partsTotal = selectedParts.reduce((sum, p) => sum + (p.rate * p.qty), 0);
+  const getServiceTypeAmount = () => {
     const selectedType = serviceTypes.find(t => t.id === selectedServiceType);
-    return partsTotal + (selectedType?.rate || 0);
+    return Number(selectedType?.rate) || 0;
+  };
+
+  const getPartsTotalAmount = () => (
+    selectedParts.reduce((sum, part) => (
+      sum + ((Number(part.rate) || 0) * (Number(part.qty) || 0))
+    ), 0)
+  );
+
+  const getTotalAmount = () => {
+    return getServiceTypeAmount() + getPartsTotalAmount();
   };
 
   const getSelectedServiceTypeName = () => {
@@ -1099,17 +1117,31 @@ function UpdateServiceScreen({ data, equipment, onClose, onComplete }) {
   return (
     <View style={styles.updateContainer}>
       <View style={styles.updateHeader}>
-        <TouchableOpacity onPress={onClose} style={styles.updateBackBtn}><Ionicons name="arrow-back" size={24} color="#fff" /></TouchableOpacity>
+        <TouchableOpacity onPress={onClose} style={styles.updateBackBtn}><Ionicons name="arrow-back" size={24} color="#334155" /></TouchableOpacity>
         <Text style={styles.updateHeaderTitle}>Complete Service</Text>
-        <View style={styles.headerPlaceholder} />
+      </View>
+      <View style={styles.updateInfoCard}>
+        <View style={styles.updateInfoRow}>
+          <View style={styles.updateInfoColumn}>
+            <View style={styles.updateInfoHeading}>
+              <Ionicons name="business-outline" size={16} color="#64748b" />
+              <Text style={styles.updateInfoLabel}>PLANT</Text>
+            </View>
+            <Text style={styles.updateInfoValue} numberOfLines={1}>{data.plant}</Text>
+          </View>
+          <View style={[styles.updateInfoColumn, styles.updateInfoColumnRight]}>
+            <View style={styles.updateInfoHeading}>
+              <Ionicons name="hardware-chip-outline" size={16} color="#64748b" />
+              <Text style={styles.updateInfoLabel}>EQUIPMENT</Text>
+            </View>
+            <Text style={styles.updateInfoValue} numberOfLines={1}>{equipment.name}</Text>
+            <Text style={styles.updateInfoSub} numberOfLines={1}>Model: {equipment.model || 'N/A'}</Text>
+          </View>
+        </View>
       </View>
       <ScrollView style={styles.updateContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View style={styles.updateInfoCard}>
-          <View style={styles.updateInfoRow}><Ionicons name="business-outline" size={20} color="#1976d2" /><View><Text style={styles.updateInfoLabel}>PLANT</Text><Text style={styles.updateInfoValue}>{data.plant}</Text></View></View>
-          <View style={styles.updateInfoRow}><Ionicons name="hardware-chip-outline" size={20} color="#1976d2" /><View><Text style={styles.updateInfoLabel}>EQUIPMENT</Text><Text style={styles.updateInfoValue}>{equipment.name}</Text><Text style={styles.updateInfoSub}>Model: {equipment.model || 'N/A'}</Text></View></View>
-        </View>
         <View style={styles.updateSection}>
-          <Text style={styles.updateSectionTitle}>Service Type *</Text>
+          <Text style={styles.updateSectionTitle}>Service Type <Text style={styles.requiredAsterisk}>*</Text></Text>
           <TouchableOpacity style={styles.professionalDropdown} onPress={() => setShowServiceTypeDropdown(!showServiceTypeDropdown)}>
             <Text style={[styles.professionalDropdownText, !selectedServiceType && styles.placeholderText]}>{getSelectedServiceTypeName()}</Text>
             <Ionicons name={showServiceTypeDropdown ? "chevron-up" : "chevron-down"} size={20} color="#1976d2" />
@@ -1126,9 +1158,13 @@ function UpdateServiceScreen({ data, equipment, onClose, onComplete }) {
               </ScrollView>
             </View>
           )}
+          <View style={styles.amountSummaryRow}>
+            <Text style={styles.amountSummaryLabel}>Service Type Amount</Text>
+            <Text style={styles.amountSummaryValue}>₹{getServiceTypeAmount()}</Text>
+          </View>
         </View>
         <View style={styles.updateSection}>
-          <Text style={styles.updateSectionTitle}>Parts Used *</Text>
+          <Text style={styles.updateSectionTitle}>Parts Used <Text style={styles.requiredAsterisk}>*</Text></Text>
           <TouchableOpacity style={styles.professionalDropdown} onPress={() => setShowPartsDropdown(!showPartsDropdown)}>
             <Text style={styles.professionalDropdownText}>{selectedPartForAdd ? selectedPartForAdd.partName : 'Select Part'}</Text>
             <Ionicons name={showPartsDropdown ? "chevron-up" : "chevron-down"} size={20} color="#1976d2" />
@@ -1172,9 +1208,31 @@ function UpdateServiceScreen({ data, equipment, onClose, onComplete }) {
                 </View>
               </View>
             ))}
-            <View style={styles.totalAmountContainer}><Text style={styles.totalAmountLabel}>Total Amount:</Text><Text style={styles.totalAmountValue}>₹{getTotalAmount()}</Text></View>
+            <View style={styles.amountSummaryRow}>
+              <Text style={styles.amountSummaryLabel}>Parts Amount</Text>
+              <Text style={styles.amountSummaryValue}>₹{getPartsTotalAmount()}</Text>
+            </View>
           </View>
         )}
+        <View style={styles.totalAmountCard}>
+          {selectedServiceType && (
+            <View style={styles.totalAmountBreakdownRow}>
+              <Text style={styles.totalAmountItemName} numberOfLines={1}>{getSelectedServiceTypeName()}</Text>
+              <Text style={styles.totalAmountItemValue}>₹{getServiceTypeAmount()}</Text>
+            </View>
+          )}
+          {selectedParts.map((part, idx) => (
+            <View key={`${part.partId}-${idx}`} style={styles.totalAmountBreakdownRow}>
+              <Text style={styles.totalAmountItemName} numberOfLines={1}>{part.partName}</Text>
+              <Text style={styles.totalAmountItemValue}>₹{(Number(part.rate) || 0) * (Number(part.qty) || 0)}</Text>
+            </View>
+          ))}
+          <View style={styles.totalAmountDivider} />
+          <View style={styles.totalAmountBreakdownRow}>
+            <Text style={styles.totalAmountLabel}>Total Amount</Text>
+            <Text style={styles.totalAmountValue}>₹{getTotalAmount()}</Text>
+          </View>
+        </View>
         <View style={styles.updateSection}>
           <Text style={styles.updateSectionTitle}>Remarks</Text>
           <TextInput style={styles.remarksInput} value={remarks} onChangeText={setRemarks} multiline numberOfLines={3} placeholder="Add work details..." textAlignVertical="top" />
@@ -1185,12 +1243,12 @@ function UpdateServiceScreen({ data, equipment, onClose, onComplete }) {
           {file && <View style={styles.fileInfo}><Text style={styles.fileSize}>{(file.size / (1024 * 1024)).toFixed(2)} MB</Text><TouchableOpacity onPress={() => setFile(null)} style={styles.removeFileBtn}><Ionicons name="close-circle" size={16} color="#d32f2f" /><Text style={styles.removeFileText}>Remove</Text></TouchableOpacity></View>}
         </View>
         <View style={{ height: 20 }} />
+        <View style={styles.scrollButtonContainer}>
+          <TouchableOpacity style={[styles.completeBtn, (loading || !selectedServiceType || selectedParts.length === 0) && styles.completeBtnDisabled]} onPress={handleSubmit} disabled={loading || !selectedServiceType || selectedParts.length === 0}>
+            {loading || uploading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.completeBtnText}>Complete Service</Text>}
+          </TouchableOpacity>
+        </View>
       </ScrollView>
-      <View style={styles.bottomButtonContainer}>
-        <TouchableOpacity style={[styles.completeBtn, (loading || !selectedServiceType || selectedParts.length === 0) && styles.completeBtnDisabled]} onPress={handleSubmit} disabled={loading || !selectedServiceType || selectedParts.length === 0}>
-          {loading || uploading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.completeBtnText}>Complete Service</Text>}
-        </TouchableOpacity>
-      </View>
     </View>
   );
 }
@@ -1201,18 +1259,14 @@ const styles = StyleSheet.create({
   loadingText: { marginTop: 12, fontSize: 14, color: '#666' },
   updateLoadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' },
   updateLoadingText: { marginTop: 12, fontSize: 14, color: '#666' },
+  updateModalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+  updateModalBackdrop: { ...StyleSheet.absoluteFillObject },
+  updateSheet: { width: '100%', overflow: 'hidden', borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: '#f5f7fa' },
   
-  header: { backgroundColor: '#1976d2', paddingTop: 12, paddingBottom: 16, paddingHorizontal: 16, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, zIndex: 5 },
-  headerTop: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
-  headerLeft: { width: 24 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  notificationIcon: { position: 'relative', padding: 4 },
-  notificationNewDot: { position: 'absolute', top: 1, right: 1, width: 9, height: 9, borderRadius: 5, backgroundColor: '#F44336', borderWidth: 1, borderColor: '#1976d2' },
   notificationOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, backgroundColor: 'transparent' },
-  notificationDropdown: { position: 'absolute', top: 60, right: 16, backgroundColor: '#fff', borderRadius: 12, elevation: 10, minWidth: 220, maxWidth: 280, maxHeight: height * 0.6, zIndex: 1000, borderWidth: 1, borderColor: '#e0e0e0', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, overflow: 'hidden' },
+  notificationDropdown: { position: 'absolute', top: 60, right: 56, backgroundColor: '#fff', borderRadius: 12, elevation: 10, zIndex: 1000, borderWidth: 1, borderColor: '#e0e0e0', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, overflow: 'hidden' },
   notificationDropdownHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
   notificationDropdownTitle: { fontSize: 14, fontWeight: 'bold', color: '#333' },
-  notificationList: { maxHeight: height * 0.5 },
   notificationDropdownItem: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' },
   notificationDetails: { flex: 1 },
   notificationPlantName: { fontSize: 13, fontWeight: '600', color: '#333' },
@@ -1226,7 +1280,7 @@ const styles = StyleSheet.create({
   filterBtnActive: { backgroundColor: '#1976d2', borderColor: '#1976d2' },
   filterBtnText: { fontSize: 12, color: '#1976d2', fontWeight: '500', maxWidth: 150 },
   filterBtnTextActive: { color: '#fff' },
-  filterDropdownMenu: { position: 'absolute', top: 42, left: 0, backgroundColor: '#fff', borderRadius: 10, elevation: 10, minWidth: 200, maxHeight: 350, zIndex: 1003, borderWidth: 1, borderColor: '#e0e0e0', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4 },
+  filterDropdownMenu: { position: 'absolute', top: 42, left: 0, backgroundColor: '#fff', borderRadius: 10, elevation: 10, zIndex: 1003, borderWidth: 1, borderColor: '#e0e0e0', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4 },
   filterOption: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, gap: 10 },
   filterOptionActive: { backgroundColor: '#E3F2FD' },
   filterOptionText: { fontSize: 13, color: '#333' },
@@ -1312,7 +1366,7 @@ const styles = StyleSheet.create({
   viewDetailsBtnText: { fontSize: 10, color: '#1976d2', fontWeight: '500' },
   
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  modalContainer: { backgroundColor: '#fff', borderRadius: 20, width: width * 0.92, maxHeight: height * 0.85, padding: 20 },
+  modalContainer: { backgroundColor: '#fff', borderRadius: 20, padding: 20 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#e8e8e8' },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#1a237e' },
   modalInfoCard: { marginBottom: 16 },
@@ -1339,18 +1393,24 @@ const styles = StyleSheet.create({
   modalCloseBtnText: { color: '#fff', fontWeight: '600', fontSize: 15 },
   
   updateContainer: { flex: 1, backgroundColor: '#f5f7fa' },
-  updateHeader: { backgroundColor: '#1976d2', paddingTop: 48, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  updateHeader: { backgroundColor: '#f5f7fa', paddingTop: 16, paddingBottom: 10, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center' },
   updateBackBtn: { padding: 4 },
-  updateHeaderTitle: { fontSize: 18, fontWeight: 'bold', color: '#fff' },
-  headerPlaceholder: { width: 32 },
-  updateContent: { flex: 1, padding: 12 },
-  updateInfoCard: { backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#e5eaf0', elevation: 1 },
-  updateInfoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
-  updateInfoLabel: { fontSize: 10, color: '#666', marginBottom: 2, textTransform: 'uppercase' },
+  updateHeaderTitle: { fontSize: 18, fontWeight: 'bold', color: '#334155', marginLeft: 8 },
+  updateContent: { flex: 1, paddingHorizontal: 12 },
+  updateInfoCard: { backgroundColor: 'transparent', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  updateInfoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  updateInfoColumn: { flex: 1, minWidth: 0 },
+  updateInfoColumnRight: { alignItems: 'flex-end' },
+  updateInfoHeading: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
+  updateInfoLabel: { fontSize: 10, color: '#666', textTransform: 'uppercase' },
   updateInfoValue: { fontSize: 14, fontWeight: '500', color: '#333' },
-  updateInfoSub: { fontSize: 11, color: '#666', marginTop: 2 },
+  updateInfoSub: { fontSize: 11, color: '#666', marginTop: 2, textAlign: 'right' },
   updateSection: { backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#e5eaf0', elevation: 1 },
   updateSectionTitle: { fontSize: 14, fontWeight: '600', color: '#1a237e', marginBottom: 12 },
+  requiredAsterisk: { color: '#dc2626' },
+  amountSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#e5eaf0' },
+  amountSummaryLabel: { fontSize: 13, fontWeight: '500', color: '#64748b' },
+  amountSummaryValue: { fontSize: 14, fontWeight: '600', color: '#334155' },
   professionalDropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', paddingHorizontal: 12, paddingVertical: 11, borderRadius: 8, borderWidth: 1, borderColor: '#e5eaf0' },
   professionalDropdownText: { fontSize: 14, color: '#333', flex: 1 },
   placeholderText: { color: '#999' },
@@ -1375,7 +1435,11 @@ const styles = StyleSheet.create({
   selectedPartPrice: { fontSize: 11, color: '#666', marginTop: 2 },
   selectedPartActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   selectedPartQty: { fontSize: 15, fontWeight: '600', color: '#333', minWidth: 25, textAlign: 'center' },
-  totalAmountContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e0e0e0' },
+  totalAmountCard: { marginBottom: 12, padding: 14, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#e5eaf0', elevation: 1 },
+  totalAmountBreakdownRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 },
+  totalAmountItemName: { flex: 1, fontSize: 13, color: '#475569' },
+  totalAmountItemValue: { fontSize: 13, fontWeight: '500', color: '#334155' },
+  totalAmountDivider: { height: 1, backgroundColor: '#e5eaf0', marginVertical: 4 },
   totalAmountLabel: { fontSize: 14, fontWeight: '600', color: '#666' },
   totalAmountValue: { fontSize: 18, fontWeight: 'bold', color: '#0F766E' },
   remarksInput: { backgroundColor: '#f8fafc', borderRadius: 8, padding: 12, minHeight: 80, fontSize: 13, color: '#333', borderWidth: 1, borderColor: '#e5eaf0', textAlignVertical: 'top' },
@@ -1385,10 +1449,10 @@ const styles = StyleSheet.create({
   fileSize: { fontSize: 11, color: '#888' },
   removeFileBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   removeFileText: { fontSize: 11, color: '#d32f2f' },
-  bottomButtonContainer: { padding: 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e5eaf0' },
-  completeBtn: { backgroundColor: '#1976d2', paddingVertical: 13, borderRadius: 8, alignItems: 'center' },
+  scrollButtonContainer: { alignItems: 'center', paddingTop: 4, paddingBottom: 16 },
+  completeBtn: { backgroundColor: '#1976d2', paddingHorizontal: 24, paddingVertical: 11, borderRadius: 8, alignItems: 'center' },
   completeBtnDisabled: { opacity: 0.6 },
-  completeBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 16 }
+  completeBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 15 }
 });
 
 export { UpdateServiceScreen };

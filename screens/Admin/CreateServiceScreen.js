@@ -8,6 +8,7 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
@@ -16,6 +17,7 @@ const API_BASE = 'http://192.168.29.223:2927/api';
 //const API_BASE = 'http://10.196.32.8:2927/api';
 
 export default function CreateServiceScreen({ user, onBack, onSuccess }) {
+  const { height: windowHeight } = useWindowDimensions();
   const [plants, setPlants] = useState([]);
   const [allPlants, setAllPlants] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
@@ -213,7 +215,7 @@ export default function CreateServiceScreen({ user, onBack, onSuccess }) {
 
         {/* Plant Selection */}
         <View style={styles.section}>
-          <Text style={styles.label}>Plant *</Text>
+          <Text style={styles.label}>Plant <Text style={styles.requiredAsterisk}>*</Text></Text>
           <TouchableOpacity 
             style={styles.dropdown}
             onPress={() => setShowPlantDropdown(!showPlantDropdown)}
@@ -226,7 +228,7 @@ export default function CreateServiceScreen({ user, onBack, onSuccess }) {
           
           {showPlantDropdown && (
             <View style={styles.dropdownList}>
-              <ScrollView nestedScrollEnabled={true} style={{ maxHeight: 200 }}>
+              <ScrollView nestedScrollEnabled={true} style={{ maxHeight: Math.min(200, windowHeight * 0.3) }}>
                 {allPlants.map(plant => (
                   <TouchableOpacity
                     key={plant.id}
@@ -258,7 +260,7 @@ export default function CreateServiceScreen({ user, onBack, onSuccess }) {
 
         {/* Equipment List */}
         <View style={styles.section}>
-          <Text style={styles.label}>Equipment List *</Text>
+          <Text style={styles.label}>Equipment List <Text style={styles.requiredAsterisk}>*</Text></Text>
           
           {equipmentList.map((eq, index) => (
             <View key={index} style={styles.equipmentCard}>
@@ -291,7 +293,7 @@ export default function CreateServiceScreen({ user, onBack, onSuccess }) {
               
               {showEquipmentDropdown && (
                 <View style={styles.dropdownList}>
-                  <ScrollView nestedScrollEnabled={true} style={{ maxHeight: 150 }}>
+                  <ScrollView nestedScrollEnabled={true} style={{ maxHeight: Math.min(150, windowHeight * 0.3) }}>
                     {availableEquipment.map(eq => {
                       const alreadyAdded = isEquipmentAdded(eq.id);
                       return (
@@ -346,7 +348,7 @@ export default function CreateServiceScreen({ user, onBack, onSuccess }) {
               
               {showIssueDropdown && selectedEquipment && (
                 <View style={styles.dropdownList}>
-                  <ScrollView nestedScrollEnabled={true} style={{ maxHeight: 150 }}>
+                  <ScrollView nestedScrollEnabled={true} style={{ maxHeight: Math.min(150, windowHeight * 0.3) }}>
                     {equipmentIssues.length > 0 ? (
                       equipmentIssues.map(issue => (
                         <TouchableOpacity
@@ -458,6 +460,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#333',
     marginBottom: 8,
+  },
+  requiredAsterisk: {
+    color: '#dc2626',
   },
   dateDisplay: {
     flexDirection: 'row',

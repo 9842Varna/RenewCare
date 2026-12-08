@@ -10,18 +10,17 @@ import {
   RefreshControl,
   Modal,
   ScrollView,
-  Dimensions,
+  useWindowDimensions,
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 
-const { width, height } = Dimensions.get('window');
-
 const API_BASE = 'http://192.168.29.223:2927/api';
 //const API_BASE = 'http://10.196.32.8:2927/api';
 
 export default function AdminCustomersScreen({ navigation }) {
+  const { width, height } = useWindowDimensions();
   const [customers, setCustomers] = useState([]);
   const [filteredCustomers, setFilteredCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -300,10 +299,13 @@ export default function AdminCustomersScreen({ navigation }) {
   }
 
   const districtOptions = getDistrictsWithPlants();
-  const districtDropdownHeight = Math.min(
+  const districtDropdownHeight = Math.max(0, Math.min(
     (districtOptions.length + 1) * 44,
-    Math.min(height * 0.3, 180)
-  );
+    height * 0.3,
+    height - districtDropdownPosition.top - 16,
+    180
+  ));
+  const tableWidth = Math.max(width, 420);
 
   return (
     <View style={styles.container}>
@@ -397,28 +399,37 @@ export default function AdminCustomersScreen({ navigation }) {
         </View>
       </View>
 
-      {/* Table */}
-      <TableHeader />
-      <FlatList
-        data={filteredCustomers}
-        renderItem={({ item, index }) => <TableRow item={item} index={index} />}
-        keyExtractor={(item) => item.id.toString()}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1976d2']} />}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="people-outline" size={56} color="#CBD5E1" />
-            <Text style={styles.emptyTitle}>No customers found</Text>
-            <Text style={styles.emptySubtitle}>Try adjusting your search or filter</Text>
-          </View>
-        }
-      />
+      <ScrollView
+        horizontal
+        style={styles.tableScroller}
+        contentContainerStyle={[styles.tableContent, { width: tableWidth }]}
+        showsHorizontalScrollIndicator
+      >
+        <View style={styles.tableInner}>
+          <TableHeader />
+          <FlatList
+            style={styles.customerList}
+            data={filteredCustomers}
+            renderItem={({ item, index }) => <TableRow item={item} index={index} />}
+            keyExtractor={(item) => item.id.toString()}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1976d2']} />}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <Ionicons name="people-outline" size={56} color="#CBD5E1" />
+                <Text style={styles.emptyTitle}>No customers found</Text>
+                <Text style={styles.emptySubtitle}>Try adjusting your search or filter</Text>
+              </View>
+            }
+          />
+        </View>
+      </ScrollView>
 
       {/* Customer Detail Modal */}
       <Modal visible={showCustomerModal} transparent={true} animationType="slide" onRequestClose={() => setShowCustomerModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <View style={[styles.modalContainer, { maxHeight: height * 0.88 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Customer Details</Text>
               <TouchableOpacity onPress={() => setShowCustomerModal(false)}>
@@ -490,7 +501,7 @@ export default function AdminCustomersScreen({ navigation }) {
       {/* Plant Detail Modal */}
       <Modal visible={showPlantModal} transparent={true} animationType="slide" onRequestClose={() => setShowPlantModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <View style={[styles.modalContainer, { maxHeight: height * 0.88 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Plant Details</Text>
               <TouchableOpacity onPress={() => setShowPlantModal(false)}>
@@ -526,18 +537,20 @@ export default function AdminCustomersScreen({ navigation }) {
 
                   <Text style={styles.sectionTitle}>Services ({plantServices.length})</Text>
                   
-                  <View style={styles.serviceTableWrapper}>
-                    <ServiceTableHeader />
-                    {plantServices.length > 0 ? (
-                      plantServices.map((service, idx) => (
-                        <ServiceTableRow key={idx} service={service} />
-                      ))
-                    ) : (
-                      <View style={styles.emptyCard}>
-                        <Text style={styles.emptyCardText}>No services found</Text>
-                      </View>
-                    )}
-                  </View>
+                  <ScrollView horizontal showsHorizontalScrollIndicator>
+                    <View style={[styles.serviceTableWrapper, { width: Math.max(width - 40, 420) }]}>
+                      <ServiceTableHeader />
+                      {plantServices.length > 0 ? (
+                        plantServices.map((service, idx) => (
+                          <ServiceTableRow key={idx} service={service} />
+                        ))
+                      ) : (
+                        <View style={styles.emptyCard}>
+                          <Text style={styles.emptyCardText}>No services found</Text>
+                        </View>
+                      )}
+                    </View>
+                  </ScrollView>
                 </>
               )}
             </ScrollView>
@@ -548,7 +561,7 @@ export default function AdminCustomersScreen({ navigation }) {
       {/* Service Detail Modal */}
       <Modal visible={showServiceModal} transparent={true} animationType="slide" onRequestClose={() => setShowServiceModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContainer, styles.serviceModalLarge]}>
+          <View style={[styles.modalContainer, { maxHeight: height * 0.94 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Service Details</Text>
               <TouchableOpacity onPress={() => setShowServiceModal(false)}>
@@ -721,6 +734,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     color: '#1E293B',
+    flexShrink: 1,
   },
   dropdownMenu: {
     position: 'absolute',
@@ -792,6 +806,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#1976d2',
     paddingVertical: 14,
     paddingHorizontal: 20,
+  },
+  tableScroller: {
+    flex: 1,
+  },
+  tableContent: {
+    flexGrow: 1,
+  },
+  tableInner: {
+    width: '100%',
+    flex: 1,
+  },
+  customerList: {
+    flex: 1,
   },
   headerText: {
     fontSize: 12,
@@ -895,10 +922,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: height * 0.88,
-  },
-  serviceModalLarge: {
-    maxHeight: height * 0.94,
+    flexShrink: 1,
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',

@@ -9,6 +9,7 @@ import {
   RefreshControl,
   Modal,
   ScrollView,
+  useWindowDimensions,
   Alert,
   TextInput,
 } from 'react-native';
@@ -36,6 +37,7 @@ const formatNumber = (num) => {
 };
 
 export default function AdminHomeScreen({ user }) {
+  const { width, height } = useWindowDimensions();
   const [services, setServices] = useState([]);
   const [filteredServices, setFilteredServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -309,6 +311,7 @@ export default function AdminHomeScreen({ user }) {
   };
 
   const statusCounts = getStatusCount();
+  const tableWidth = Math.max(width - 24, 420);
 
   const toggleStatusFilter = (status) => {
     setSelectedStatuses(current => {
@@ -451,15 +454,25 @@ export default function AdminHomeScreen({ user }) {
         </View>
       </View>
 
-      <TableHeader />
-      <FlatList
-        data={filteredServices}
-        renderItem={({ item, index }) => <TableRow item={item} index={index} />}
-        keyExtractor={(item) => item.srid?.toString()}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1976d2']} />}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={<View style={styles.emptyContainer}><Text style={styles.emptyTitle}>No services found</Text></View>}
-      />
+      <ScrollView
+        horizontal
+        style={styles.tableScroller}
+        contentContainerStyle={[styles.tableContent, { width: tableWidth }]}
+        showsHorizontalScrollIndicator
+      >
+        <View style={styles.tableInner}>
+          <TableHeader />
+          <FlatList
+            style={styles.serviceList}
+            data={filteredServices}
+            renderItem={({ item, index }) => <TableRow item={item} index={index} />}
+            keyExtractor={(item) => item.srid?.toString()}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1976d2']} />}
+            contentContainerStyle={styles.listContent}
+            ListEmptyComponent={<View style={styles.emptyContainer}><Text style={styles.emptyTitle}>No services found</Text></View>}
+          />
+        </View>
+      </ScrollView>
 
       <TouchableOpacity style={styles.fab} onPress={() => setShowCreateModal(true)}>
         <Ionicons name="add" size={28} color="#fff" />
@@ -472,7 +485,7 @@ export default function AdminHomeScreen({ user }) {
       {/* Assign Employee Bottom Sheet */}
       <Modal visible={showAssignSheet} transparent={true} animationType="slide" onRequestClose={() => setShowAssignSheet(false)}>
         <View style={styles.bottomSheetOverlay}>
-          <View style={styles.bottomSheetContainer}>
+          <View style={[styles.bottomSheetContainer, { maxHeight: height * 0.8 }]}>
             <View style={styles.bottomSheetHeader}>
               <Text style={styles.bottomSheetTitle}>Select Employee</Text>
               <TouchableOpacity onPress={() => setShowAssignSheet(false)}><Ionicons name="close" size={24} color="#666" /></TouchableOpacity>
@@ -548,12 +561,12 @@ export default function AdminHomeScreen({ user }) {
       {/* Confirm Modal */}
       <Modal visible={showConfirmAssign} transparent={true} animationType="slide" onRequestClose={() => setShowConfirmAssign(false)}>
         <View style={styles.bottomSheetOverlay}>
-          <View style={styles.confirmSheetContainer}>
+          <View style={[styles.confirmSheetContainer, { maxHeight: height * 0.85 }]}>
             <View style={styles.bottomSheetHeader}>
               <Text style={styles.bottomSheetTitle}>Confirm Assignment</Text>
               <TouchableOpacity onPress={() => setShowConfirmAssign(false)}><Ionicons name="close" size={24} color="#666" /></TouchableOpacity>
             </View>
-            <View style={styles.confirmContent}>
+            <ScrollView style={styles.confirmScrollView} contentContainerStyle={styles.confirmContent}>
               <Text style={styles.confirmMessage}>Assign this equipment?</Text>
               <View style={styles.confirmDetails}>
                 <View style={styles.confirmRow}>
@@ -575,7 +588,7 @@ export default function AdminHomeScreen({ user }) {
                   </Text>
                 </View>
               </View>
-            </View>
+            </ScrollView>
             <View style={styles.confirmButtons}>
               <TouchableOpacity style={styles.cancelButton} onPress={() => setShowConfirmAssign(false)} disabled={assigning}>
                 <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -591,7 +604,7 @@ export default function AdminHomeScreen({ user }) {
       {/* Service Details Modal */}
       <Modal visible={showHistorySheet} transparent={true} animationType="slide" onRequestClose={() => setShowHistorySheet(false)}>
         <View style={styles.bottomSheetOverlay}>
-          <View style={styles.historySheetContainer}>
+          <View style={[styles.historySheetContainer, { maxHeight: height * 0.85 }]}>
             <View style={styles.bottomSheetHeader}>
               <Text style={styles.bottomSheetTitle}>Service Details</Text>
               <TouchableOpacity onPress={() => setShowHistorySheet(false)}><Ionicons name="close" size={24} color="#666" /></TouchableOpacity>
@@ -697,8 +710,12 @@ export default function AdminHomeScreen({ user }) {
                             {eq.parts && eq.parts.length > 0 && (
                               <View style={styles.partsContainer}>
                                 <Text style={styles.partsTitle}>Parts Used ({eq.parts.length})</Text>
-                                <PartsTableHeader />
-                                {eq.parts.map((part, pIdx) => <PartsTableRow key={pIdx} part={part} index={pIdx} />)}
+                                <ScrollView horizontal showsHorizontalScrollIndicator>
+                                  <View style={{ width: Math.max(width - 64, 280) }}>
+                                    <PartsTableHeader />
+                                    {eq.parts.map((part, pIdx) => <PartsTableRow key={pIdx} part={part} index={pIdx} />)}
+                                  </View>
+                                </ScrollView>
                                 <View style={styles.partsTotalContainer}>
                                   <Text style={styles.partsTotalLabel}>Parts Total</Text>
                                   <Text style={styles.partsTotalAmount}>{formatNumber(partsTotal)}</Text>
@@ -759,6 +776,10 @@ const styles = StyleSheet.create({
   statusOptionText: { fontSize: 12, color: '#333' },
   statusOptionTextSelected: { color: '#1976d2', fontWeight: '600' },
   tableHeader: { flexDirection: 'row', backgroundColor: '#1976d2', paddingVertical: 12, paddingHorizontal: 12, marginHorizontal: 12, borderRadius: 6 },
+  tableScroller: { flex: 1 },
+  tableContent: { flexGrow: 1 },
+  tableInner: { width: '100%', flex: 1 },
+  serviceList: { flex: 1 },
   headerText: { color: '#fff', fontSize: 12, fontWeight: 'bold', textAlign: 'center' },
   snoHeader: { width: 45, textAlign: 'center' },
   sridHeader: { width: 70, textAlign: 'center' },
@@ -780,9 +801,9 @@ const styles = StyleSheet.create({
   fab: { position: 'absolute', bottom: 20, right: 20, backgroundColor: '#1976d2', width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', elevation: 4 },
   
   bottomSheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  bottomSheetContainer: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '80%' },
-  confirmSheetContainer: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '50%' },
-  historySheetContainer: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '85%' },
+  bottomSheetContainer: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, flexShrink: 1 },
+  confirmSheetContainer: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, flexShrink: 1 },
+  historySheetContainer: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, flexShrink: 1 },
   bottomSheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#eee' },
   bottomSheetTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   
@@ -790,7 +811,7 @@ const styles = StyleSheet.create({
   serviceInfoText: { fontSize: 14, fontWeight: 'bold', color: '#1976d2' },
   serviceInfoSub: { fontSize: 12, color: '#666', marginTop: 4 },
   
-  employeeList: { padding: 16 },
+  employeeList: { padding: 16, flexShrink: 1 },
   employeeCard: { 
     backgroundColor: '#fff', 
     borderRadius: 12, 
@@ -848,6 +869,7 @@ const styles = StyleSheet.create({
   noEmployees: { padding: 40, alignItems: 'center' },
   noEmployeesText: { fontSize: 14, color: '#999' },
   
+  confirmScrollView: { flexShrink: 1 },
   confirmContent: { padding: 20 },
   confirmMessage: { fontSize: 14, color: '#666', marginBottom: 16, textAlign: 'center' },
   confirmDetails: { backgroundColor: '#f8f9fa', borderRadius: 6, padding: 16 },

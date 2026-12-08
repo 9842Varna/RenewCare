@@ -48,10 +48,18 @@ export default function App() {
   const [adminTab, setAdminTab] = useState('services');
   
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showEmployeeNotifications, setShowEmployeeNotifications] = useState(false);
+  const [hasEmployeeNotifications, setHasEmployeeNotifications] = useState(false);
 
   useEffect(() => {
     checkSession();
   }, []);
+
+  useEffect(() => {
+    if (showProfileScreen || activeTab !== 'services') {
+      setShowEmployeeNotifications(false);
+    }
+  }, [showProfileScreen, activeTab]);
 
   useEffect(() => {
     if (!showProfileScreen) return undefined;
@@ -104,6 +112,8 @@ export default function App() {
       setUserRole(null);
       setActiveTab('services');
       setAdminTab('services');
+      setShowEmployeeNotifications(false);
+      setHasEmployeeNotifications(false);
     } catch (error) {
       console.error('Logout error:', error);
       setUser(null);
@@ -183,7 +193,6 @@ export default function App() {
               <Text style={[styles.navLabel, adminTab === 'services' && styles.navLabelActive]}>
                 Services
               </Text>
-              {adminTab === 'services' && <View style={styles.activeIndicator} />}
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -199,7 +208,6 @@ export default function App() {
               <Text style={[styles.navLabel, adminTab === 'plants' && styles.navLabelActive]}>
                 Plants
               </Text>
-              {adminTab === 'plants' && <View style={styles.activeIndicator} />}
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -215,7 +223,6 @@ export default function App() {
               <Text style={[styles.navLabel, adminTab === 'customers' && styles.navLabelActive]}>
                 Customers
               </Text>
-              {adminTab === 'customers' && <View style={styles.activeIndicator} />}
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -231,7 +238,6 @@ export default function App() {
               <Text style={[styles.navLabel, adminTab === 'dashboard' && styles.navLabelActive]}>
                 Dashboard
               </Text>
-              {adminTab === 'dashboard' && <View style={styles.activeIndicator} />}
             </TouchableOpacity>
           </View>
 
@@ -284,6 +290,8 @@ export default function App() {
             user={user}
             onLogout={handleLogout}
             onProfilePress={() => setShowProfileScreen(true)}
+            onNotificationsPress={() => setShowEmployeeNotifications(previous => !previous)}
+            hasNotifications={hasEmployeeNotifications}
           />
         )}
         
@@ -293,7 +301,14 @@ export default function App() {
           ) : (
             <>
               {activeTab === 'services' && (
-                <EmployeeDashboard user={user} onLogout={handleLogout} hideHeader={true} />
+                <EmployeeDashboard
+                  user={user}
+                  onLogout={handleLogout}
+                  hideHeader={true}
+                  showNotificationDropdown={showEmployeeNotifications}
+                  setShowNotificationDropdown={setShowEmployeeNotifications}
+                  onRecentNotificationsChange={setHasEmployeeNotifications}
+                />
               )}
               {activeTab === 'plants' && (
                 <PlantsScreen user={user} onBackToServices={switchToServicesTab} hideHeader={true} />
@@ -317,7 +332,6 @@ export default function App() {
             <Text style={[styles.navLabel, activeTab === 'services' && styles.navLabelActive]}>
               Services
             </Text>
-            {activeTab === 'services' && <View style={styles.activeIndicator} />}
           </TouchableOpacity>
           
           <TouchableOpacity 
@@ -333,7 +347,6 @@ export default function App() {
             <Text style={[styles.navLabel, activeTab === 'plants' && styles.navLabelActive]}>
               Plants
             </Text>
-            {activeTab === 'plants' && <View style={styles.activeIndicator} />}
           </TouchableOpacity>
           
         </View>
@@ -444,14 +457,6 @@ const styles = StyleSheet.create({
   navLabelActive: {
     color: '#1976d2',
     fontWeight: '600',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    bottom: -10,
-    width: 25,
-    height: 3,
-    backgroundColor: '#1976d2',
-    borderRadius: 1.5,
   },
   modalOverlay: {
     flex: 1,

@@ -7,17 +7,22 @@ import {
   Image,
   ActivityIndicator,
   StatusBar,
+  Modal,
   KeyboardAvoidingView,
   Platform,
-  ScrollView
+  ScrollView,
+  useWindowDimensions,
+  Animated,
+  Easing,
 } from "react-native";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function LoginScreen({ onLogin }) {
-
+  const { height: windowHeight } = useWindowDimensions();
+  const compactLayoutScale = Math.min(1, windowHeight / 780);
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -26,6 +31,56 @@ export default function LoginScreen({ onLogin }) {
   const [isSuccess, setIsSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [successUserName, setSuccessUserName] = useState("");
+  const successOpacity = useRef(new Animated.Value(0)).current;
+  const successScale = useRef(new Animated.Value(0.86)).current;
+  const successIconScale = useRef(new Animated.Value(0.35)).current;
+
+  useEffect(() => {
+    if (!isSuccess) return undefined;
+
+    successOpacity.setValue(0);
+    successScale.setValue(0.86);
+    successIconScale.setValue(0.35);
+
+    const animation = Animated.sequence([
+      Animated.parallel([
+        Animated.timing(successOpacity, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(successScale, {
+          toValue: 1,
+          duration: 320,
+          easing: Easing.out(Easing.back(1.25)),
+          useNativeDriver: true,
+        }),
+        Animated.spring(successIconScale, {
+          toValue: 1,
+          friction: 5,
+          tension: 110,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.delay(440),
+      Animated.parallel([
+        Animated.timing(successOpacity, {
+          toValue: 0,
+          duration: 240,
+          useNativeDriver: true,
+        }),
+        Animated.timing(successScale, {
+          toValue: 0.96,
+          duration: 240,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+
+    animation.start();
+    return () => animation.stop();
+  }, [isSuccess, successIconScale, successOpacity, successScale]);
 
   /*const API_URL = "http://10.196.32.8:2927/api/login";
   const API_BASE = "http://10.196.32.8:2927";*/
@@ -128,9 +183,6 @@ export default function LoginScreen({ onLogin }) {
       console.log("Database role:", res.data.role);
 
       if (res.data && res.data.id) {
-        setMsg("Login Successful");
-        setIsSuccess(true);
-
         const profileImageUrl = `${API_BASE}/api/profile/image/${res.data.id}?t=${Date.now()}`;
         
         // Convert role from database format (AD, EN, etc.) to app format (admin, employee)
@@ -157,10 +209,13 @@ export default function LoginScreen({ onLogin }) {
           await AsyncStorage.setItem("savedPassword", password);
         }
 
+        setSuccessUserName(userData.name);
+        setMsg("Login Successful!");
+        setIsSuccess(true);
         setTimeout(() => {
           setLoading(false);
           onLogin(userData);
-        }, 1200);
+        }, 1000);
 
       } else {
         setMsg("Invalid User ID or Password");
@@ -198,10 +253,17 @@ export default function LoginScreen({ onLogin }) {
         <View style={styles.body}>
           <Image
             source={require("../images/logo.png")}
-            style={styles.logo}
+            style={[
+              styles.logo,
+              {
+                width: 150 * compactLayoutScale,
+                height: 190 * compactLayoutScale,
+                marginTop: 50 * compactLayoutScale,
+              },
+            ]}
           />
 
-          <Text style={styles.title}>Login</Text>
+          <Text style={[styles.title, { marginBottom: 35 * compactLayoutScale }]}>Login</Text>
 
           {/* User ID Input with Icon */}
           <View style={styles.inputContainer}>
@@ -278,17 +340,41 @@ export default function LoginScreen({ onLogin }) {
             <Text style={styles.footerText}>DbQuest Business Solutions</Text>
           </View>
 
-          {msg !== "" && isSuccess && (
-            <View style={styles.successContainer}>
-              <Image
-                source={require("../images/logo.png")}
-                style={styles.successLogo}
-              />
-              <Text style={styles.successText}>{msg}</Text>
-            </View>
-          )}
         </View>
       </ScrollView>
+
+      <Modal
+        transparent
+        visible={msg !== "" && isSuccess}
+        animationType="none"
+        onRequestClose={() => setMsg("")}
+      >
+        <Animated.View style={[styles.successOverlay, { opacity: successOpacity }]}>
+          <Animated.View
+            style={[
+              styles.successModal,
+              { transform: [{ scale: successScale }] },
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.successIconOuter,
+                { transform: [{ scale: successIconScale }] },
+              ]}
+            >
+              <View style={styles.successIcon}>
+                <Ionicons name="checkmark" size={34} color="#fff" />
+              </View>
+            </Animated.View>
+            <Text style={styles.successText}>{msg}</Text>
+            <Text style={styles.successWelcome}>Welcome back, {successUserName}</Text>
+            <View style={styles.successRedirectRow}>
+              <ActivityIndicator size="small" color="#667085" />
+              <Text style={styles.successRedirectText}>Redirecting to dashboard...</Text>
+            </View>
+          </Animated.View>
+        </Animated.View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -429,26 +515,69 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     textAlign:"center",
   },
-  successContainer: {
+  successOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(16, 24, 40, 0.48)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24,
+  },
+  successModal: {
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    width: "68%",
+    maxWidth: 230,
+    minHeight: 220,
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#E8F2EB",
+    shadowColor: "#13251A",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  successIconOuter: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#EAF7EF",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  successIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: "#2E9D62",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  successText: {
+    color: "#172B21",
+    fontSize: 19,
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+  successWelcome: {
+    color: "#758279",
+    fontSize: 14,
+    marginTop: 8,
+    textAlign: "center",
+  },
+  successRedirectRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 8,
-    backgroundColor: "#E8F5E9",
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 25,
-    alignSelf: "center"
+    marginTop: 14,
   },
-  successLogo: {
-    width: 20,
-    height: 16,
-    marginRight: 8,
-    resizeMode: "contain"
+  successRedirectText: {
+    color: "#667085",
+    fontSize: 12,
+    marginLeft: 8,
   },
-  successText: { 
-    color: "#4CAF50", 
-    fontSize: 13, 
-    fontWeight: "600" 
-  }
 });

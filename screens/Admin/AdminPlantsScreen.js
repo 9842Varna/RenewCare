@@ -9,6 +9,7 @@ import {
   RefreshControl,
   Modal,
   ScrollView,
+  useWindowDimensions,
   Alert,
   TextInput,
 } from 'react-native';
@@ -39,6 +40,7 @@ const formatNumber = (num) => {
 };
 
 export default function AdminPlantsScreen({ user, navigation }) {
+  const { width, height } = useWindowDimensions();
   const [plants, setPlants] = useState([]);
   const [filteredPlants, setFilteredPlants] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -357,7 +359,7 @@ export default function AdminPlantsScreen({ user, navigation }) {
         
         {isExpanded && (
           <ScrollView 
-            style={styles.expandedScrollView}
+            style={[styles.expandedScrollView, { maxHeight: Math.min(500, height * 0.55) }]}
             showsVerticalScrollIndicator={true}
             nestedScrollEnabled={true}
           >
@@ -393,12 +395,14 @@ export default function AdminPlantsScreen({ user, navigation }) {
                 <View style={styles.servicesSection}>
                   <Text style={styles.servicesTitle}>Service Requests ({plant.services.length})</Text>
                   
-                  <View style={styles.servicesTableWrapper}>
-                    <ServicesTableHeader />
-                    {plant.services.map((service, idx) => (
-                      <ServicesTableRow key={idx} service={service} index={idx} />
-                    ))}
-                  </View>
+                  <ScrollView horizontal showsHorizontalScrollIndicator>
+                    <View style={[styles.servicesTableWrapper, { width: Math.max(width - 72, 350) }]}>
+                      <ServicesTableHeader />
+                      {plant.services.map((service, idx) => (
+                        <ServicesTableRow key={idx} service={service} index={idx} />
+                      ))}
+                    </View>
+                  </ScrollView>
                 </View>
               ) : (
                 <View style={styles.noServicesCard}>
@@ -496,7 +500,7 @@ export default function AdminPlantsScreen({ user, navigation }) {
         onRequestClose={() => setShowServiceDetails(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <View style={[styles.modalContainer, { maxHeight: height * 0.88 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Service Details</Text>
               <TouchableOpacity onPress={() => setShowServiceDetails(false)}>
@@ -655,12 +659,14 @@ export default function AdminPlantsScreen({ user, navigation }) {
                                 {eq.parts && eq.parts.length > 0 && (
                                   <View style={styles.modalPartsContainer}>
                                     <Text style={styles.modalPartsTitle}>Parts Used ({eq.parts.length})</Text>
-                                    <View style={styles.modalPartsWrapper}>
-                                      <PartsTableHeader />
-                                      {eq.parts.map((part, pIdx) => (
-                                        <PartsTableRow key={pIdx} part={part} index={pIdx} />
-                                      ))}
-                                    </View>
+                                    <ScrollView horizontal showsHorizontalScrollIndicator>
+                                      <View style={[styles.modalPartsWrapper, { width: Math.max(width - 100, 320) }]}>
+                                        <PartsTableHeader />
+                                        {eq.parts.map((part, pIdx) => (
+                                          <PartsTableRow key={pIdx} part={part} index={pIdx} />
+                                        ))}
+                                      </View>
+                                    </ScrollView>
                                     <View style={styles.modalPartsTotal}>
                                       <Text style={styles.modalTotalLabel}>Parts Total</Text>
                                       <Text style={styles.modalTotalAmount}>
@@ -828,7 +834,7 @@ const styles = StyleSheet.create({
   noServicesText: { fontSize: 13, color: '#94A3B8' },
   
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '88%', overflow: 'hidden' },
+  modalContainer: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden', flexShrink: 1 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A' },
   modalLoadingContainer: { padding: 60, alignItems: 'center' },
